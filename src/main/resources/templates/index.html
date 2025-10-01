@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Todo App</title>
+</head>
+<body>
+<h2>Todo List</h2>
+<form th:action="@{/add}" method="post" th:object="${todo}">
+    <input type="text" th:field="*{task}" placeholder="New Task"/>
+    <button type="submit">Add</button>
+</form>
+<ul>
+    <li th:each="t : ${todos}">
+        <span th:text="${t.task}"></span>
+        <form th:action="@{/delete/{id}(id=${t.id})}" method="post" style="display:inline">
+            <button type="submit">Delete</button>
+        </form>
+    </li>
+</ul>
+</body>
+</html>

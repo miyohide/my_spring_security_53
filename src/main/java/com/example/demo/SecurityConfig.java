@@ -2,16 +2,17 @@ package com.example.demo;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.web.configuration.WebSecurityConfigurerAdapter;
+import org.springframework.security.core.userdetails.User;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
+import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
 @EnableWebSecurity
-public class SecurityConfig extends WebSecurityConfigurerAdapter {
+public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -21,44 +22,45 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
     /**
      * 認証設定 - インメモリでユーザーを定義
      */
-    @Override
-    protected void configure(AuthenticationManagerBuilder auth) throws Exception {
-        auth.inMemoryAuthentication()
-            .withUser("user")
+    @Bean
+    InMemoryUserDetailsManager inMemoryAuthManager() {
+        return new InMemoryUserDetailsManager(
+            User.builder()
+                .username("user")
             .password(passwordEncoder().encode("password"))
             .roles("USER")
-            .and()
-            .withUser("admin")
+                .build(),
+            User.builder()
+                .username("admin")
             .password(passwordEncoder().encode("admin"))
-            .roles("USER", "ADMIN");
+                .roles("USER", "ADMIN")
+                .build()
+        );
     }
 
     /**
      * 認可設定 - Spring Security 5.3の古い方式
      */
-    @Override
-    protected void configure(HttpSecurity http) throws Exception {
+    @Bean
+    SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
             // 認可設定
-            .authorizeRequests()
-                .antMatchers("/", "/login", "/css/**", "/js/**").permitAll()
-                .antMatchers("/h2-console/**").permitAll() // H2コンソール用
-                .anyRequest().authenticated()
-                .and()
+            .authorizeHttpRequests(requests -> requests
+                .requestMatchers("/", "/login", "/css/**", "/js/**").permitAll()
+                .requestMatchers("/h2-console/**").permitAll() // H2コンソール用
+                .anyRequest().authenticated())
             // ログインページ設定
-            .formLogin()
+            .formLogin(login -> login
                 .loginPage("/login")
                 .defaultSuccessUrl("/todos", true)
-                .permitAll()
-                .and()
+                .permitAll())
             // ログアウト設定
-            .logout()
+            .logout(logout -> logout
                 .logoutSuccessUrl("/login?logout")
-                .permitAll()
-                .and()
+                .permitAll())
             // H2コンソール用の設定
-            .csrf().ignoringAntMatchers("/h2-console/**")
-                .and()
-            .headers().frameOptions().sameOrigin();
+            .csrf(csrf -> csrf.ignoringRequestMatchers("/h2-console/**"))
+            .headers(headers -> headers.frameOptions(options -> options.sameOrigin()));
+        return http.build();
     }
 }
